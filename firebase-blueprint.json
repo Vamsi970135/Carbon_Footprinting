@@ -1,0 +1,191 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User demographic and lifestyle statistics impacting base carbon score",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Unique identifier matching the user's Auth credential"
+        },
+        "carKmPerWeek": {
+          "type": "integer",
+          "description": "Weekly driving range in kilometers"
+        },
+        "carType": {
+          "type": "string",
+          "enum": ["petrol", "diesel", "hybrid", "electric"],
+          "description": "Type of car or combustion class"
+        },
+        "transitHoursPerWeek": {
+          "type": "integer",
+          "description": "Weekly public transit hours"
+        },
+        "flightsPerYear": {
+          "type": "integer",
+          "description": "Annual flight frequency"
+        },
+        "electricityKwhPerMonth": {
+          "type": "integer",
+          "description": "Monthly electricity bills in equivalent Kilowatt-Hours"
+        },
+        "gasKwhPerMonth": {
+          "type": "integer",
+          "description": "Monthly natural gas equivalent in Kilowatt-Hours"
+        },
+        "hasSolar": {
+          "type": "boolean",
+          "description": "Active residential solar panels"
+        },
+        "dietType": {
+          "type": "string",
+          "enum": ["meat-heavy", "balanced", "low-meat", "vegetarian", "vegan"],
+          "description": "Baseline dietary layout"
+        },
+        "foodWaste": {
+          "type": "string",
+          "enum": ["frequent", "moderate", "minimal"],
+          "description": "Frequency of kitchen ingredient waste"
+        },
+        "shoppingHabits": {
+          "type": "string",
+          "enum": ["high", "moderate", "minimal"],
+          "description": "Retail shopping intensity index"
+        },
+        "recycleHabits": {
+          "type": "string",
+          "enum": ["all", "some", "none"],
+          "description": "Active waste segregation and recycling setups"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId"]
+    },
+    "TrackerLog": {
+      "title": "TrackerLog",
+      "description": "An individual daily sustainability action indicating immediate carbon offset",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["transport", "energy", "diet", "consumption"]
+        },
+        "action": {
+          "type": "string"
+        },
+        "co2SavedKg": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "userId", "date", "category", "action", "co2SavedKg"]
+    },
+    "Challenge": {
+      "title": "Challenge",
+      "description": "Active or finalized personal carbon reduction behavior experiment",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["transport", "energy", "diet", "consumption"]
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["easy", "medium", "hard"]
+        },
+        "impact": {
+          "type": "string",
+          "enum": ["low", "medium", "high"]
+        },
+        "description": {
+          "type": "string"
+        },
+        "co2SavingsKgPerYear": {
+          "type": "integer"
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "userId", "title", "category", "difficulty", "impact", "co2SavingsKgPerYear"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Eco coaching conversational context message logs used to restore state",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"]
+        },
+        "content": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "userId", "role", "content", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Core specific user configuration and stats"
+    },
+    "/users/{userId}/logs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/TrackerLog"
+      },
+      "description": "Historic timeline of logged positive actions and offsets"
+    },
+    "/users/{userId}/challenges/{challengeId}": {
+      "schema": {
+        "$ref": "#/entities/Challenge"
+      },
+      "description": "Individual habit experiment enrollments and goals state"
+    },
+    "/users/{userId}/chats/{chatId}": {
+      "schema": {
+        "$ref": "#/entities/ChatMessage"
+      },
+      "description": "Saved text conversations history exchange with AI Coach"
+    }
+  }
+}

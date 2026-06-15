@@ -1,0 +1,120 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // 1. Global Safety Net (Deny-All Catch-All)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Primitive Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // 3. Validation Blueprints (Anti-Update-Gap & Key Safeguards)
+    function isValidUserProfile(data) {
+      return data.size() >= 1 && data.size() <= 15
+        && data.userId == request.auth.uid
+        && (data.carKmPerWeek == null || (data.carKmPerWeek is int && data.carKmPerWeek >= 0 && data.carKmPerWeek <= 2000))
+        && (data.carType == null || (data.carType is string && data.carType in ['petrol', 'diesel', 'hybrid', 'electric']))
+        && (data.transitHoursPerWeek == null || (data.transitHoursPerWeek is int && data.transitHoursPerWeek >= 0 && data.transitHoursPerWeek <= 168))
+        && (data.flightsPerYear == null || (data.flightsPerYear is int && data.flightsPerYear >= 0 && data.flightsPerYear <= 100))
+        && (data.electricityKwhPerMonth == null || (data.electricityKwhPerMonth is int && data.electricityKwhPerMonth >= 0 && data.electricityKwhPerMonth <= 5000))
+        && (data.gasKwhPerMonth == null || (data.gasKwhPerMonth is int && data.gasKwhPerMonth >= 0 && data.gasKwhPerMonth <= 5000))
+        && (data.hasSolar == null || data.hasSolar is bool)
+        && (data.dietType == null || (data.dietType is string && data.dietType in ['meat-heavy', 'balanced', 'low-meat', 'vegetarian', 'vegan']))
+        && (data.foodWaste == null || (data.foodWaste is string && data.foodWaste in ['frequent', 'moderate', 'minimal']))
+        && (data.shoppingHabits == null || (data.shoppingHabits is string && data.shoppingHabits in ['high', 'moderate', 'minimal']))
+        && (data.recycleHabits == null || (data.recycleHabits is string && data.recycleHabits in ['all', 'some', 'none']));
+    }
+
+    function isValidTrackerLog(data) {
+      return data.keys().hasAll(['id', 'userId', 'date', 'category', 'action', 'co2SavedKg', 'createdAt'])
+        && data.keys().size() == 7
+        && data.id is string && data.id.size() <= 128
+        && data.userId == request.auth.uid
+        && data.date is string && data.date.size() <= 24
+        && data.category is string && data.category in ['transport', 'energy', 'diet', 'consumption']
+        && data.action is string && data.action.size() <= 1000
+        && data.co2SavedKg is number && data.co2SavedKg >= 0.0 && data.co2SavedKg <= 100.0
+        && data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    function isValidChallenge(data) {
+      return data.keys().hasAll(['id', 'userId', 'title', 'category', 'difficulty', 'impact', 'description', 'co2SavingsKgPerYear'])
+        && (data.keys().size() == 8 || (data.keys().size() == 9 && data.keys().hasAll(['completedAt'])))
+        && data.id is string && data.id.size() <= 128
+        && data.userId == request.auth.uid
+        && data.title is string && data.title.size() <= 200
+        && data.category is string && data.category in ['transport', 'energy', 'diet', 'consumption']
+        && data.difficulty is string && data.difficulty in ['easy', 'medium', 'hard']
+        && data.impact is string && data.impact in ['low', 'medium', 'high']
+        && data.description is string && data.description.size() <= 2000
+        && data.co2SavingsKgPerYear is int && data.co2SavingsKgPerYear >= 0 && data.co2SavingsKgPerYear <= 10000
+        && (data.completedAt == null || (data.completedAt is string && data.completedAt.size() <= 40));
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['id', 'userId', 'role', 'content', 'createdAt'])
+        && data.keys().size() == 5
+        && data.id is string && data.id.size() <= 128
+        && data.userId == request.auth.uid
+        && data.role is string && data.role in ['user', 'assistant']
+        && data.content is string && data.content.size() <= 5000
+        && data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    // 4. Secure Match Mappings for all collections defined in Intermediate IR
+    match /users/{userId} {
+      allow get: if isVerifiedUser() && userId == request.auth.uid;
+      allow create: if isVerifiedUser() && userId == request.auth.uid && isValidUserProfile(incoming());
+      allow update: if isVerifiedUser() && userId == request.auth.uid && userId == incoming().userId && isValidUserProfile(incoming()) 
+                     && incoming().userId == existing().userId;
+      allow delete: if isVerifiedUser() && userId == request.auth.uid;
+
+      match /logs/{logId} {
+        allow get: if isVerifiedUser() && userId == request.auth.uid && isValidId(logId);
+        allow list: if isVerifiedUser() && userId == request.auth.uid;
+        allow create: if isVerifiedUser() && userId == request.auth.uid && isValidId(logId) && isValidTrackerLog(incoming());
+        allow update: if isVerifiedUser() && userId == request.auth.uid && isValidId(logId) && isValidTrackerLog(incoming())
+                       && incoming().id == existing().id && incoming().userId == existing().userId;
+        allow delete: if isVerifiedUser() && userId == request.auth.uid && isValidId(logId);
+      }
+
+      match /challenges/{challengeId} {
+        allow get: if isVerifiedUser() && userId == request.auth.uid && isValidId(challengeId);
+        allow list: if isVerifiedUser() && userId == request.auth.uid;
+        allow create: if isVerifiedUser() && userId == request.auth.uid && isValidId(challengeId) && isValidChallenge(incoming());
+        allow update: if isVerifiedUser() && userId == request.auth.uid && isValidId(challengeId) && isValidChallenge(incoming())
+                       && incoming().id == existing().id && incoming().userId == existing().userId;
+        allow delete: if isVerifiedUser() && userId == request.auth.uid && isValidId(challengeId);
+      }
+
+      match /chats/{chatId} {
+        allow get: if isVerifiedUser() && userId == request.auth.uid && isValidId(chatId);
+        allow list: if isVerifiedUser() && userId == request.auth.uid;
+        allow create: if isVerifiedUser() && userId == request.auth.uid && isValidId(chatId) && isValidChatMessage(incoming());
+        allow update: if isVerifiedUser() && userId == request.auth.uid && isValidId(chatId) && isValidChatMessage(incoming())
+                       && incoming().id == existing().id && incoming().userId == existing().userId;
+        allow delete: if isVerifiedUser() && userId == request.auth.uid && isValidId(chatId);
+      }
+    }
+  }
+}
